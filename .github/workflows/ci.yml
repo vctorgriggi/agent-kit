@@ -1,0 +1,39 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: As cópias dos scripts nas skills batem com scripts/
+        run: scripts/sincronizar.sh --check
+      - name: Sintaxe
+        run: |
+          bash -n install.sh scripts/sincronizar.sh
+          for f in scripts/*.mjs; do node --check "$f"; done
+      - name: Instalação num HOME descartável, e remoção
+        run: |
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          ./install.sh
+          ./install.sh --check
+          ./install.sh --remove
+      - name: Checador de citações
+        run: |
+          c=scripts/checar-citacoes.mjs
+          printf '`README.md:1` e scripts/sincronizar.sh:1-3\n' | node $c .
+          ! printf '`README.md:99999`\n' | node $c .
+          ! printf '`nao/existe.ts:1`\n' | node $c .
+          # host, porta e versão não são citação, nem dentro de crase
+          printf '`cache.local:6379` example.com:443 `169.254.169.254:80` v18.17.0:3\n' | node $c . | grep -q "nenhuma citação"
+      - name: Checador de contrato
+        run: |
+          d="$RUNNER_TEMP/proj" && mkdir -p "$d/src"
+          printf '# p\n\nCita `src/existe.ts`.\n' > "$d/AGENTS.md" && touch "$d/src/existe.ts"
+          node scripts/checar-contrato.mjs "$d"
+          printf '# p\n\nCita `src/sumido.ts`.\n' > "$d/AGENTS.md"
+          ! node scripts/checar-contrato.mjs "$d"
