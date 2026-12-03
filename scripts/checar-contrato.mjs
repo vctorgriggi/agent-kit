@@ -26,7 +26,7 @@ const LIMITE = 150;
 const IGNORADOS = new Set([".git", "node_modules", "dist", "build", "out", ".next", "coverage", "vendor", "target", ".venv", "venv", "__pycache__"]);
 const EXTENSOES = /\.(m?[jt]sx?|c[jt]s|md|mdx|json|ya?ml|toml|sh|zsh|py|rb|go|rs|swift|kt|java|php|css|scss|html|sql|txt|xml|plist|cfg|ini|lock|example)$/i;
 const SECAO_ESTRUTURA = /estrutura|structure|árvore|arvore|layout|pastas|folders|m[óo]dulos|modules|organiza/i;
-const FENCE_TEXTO = new Set(["", "text", "txt", "tree", "plain"]);
+const LINGUAGENS_DE_TEXTO = new Set(["", "text", "txt", "tree", "plain"]);
 
 const arg = process.argv[2];
 if (arg === "--help" || arg === "-h") {
@@ -87,45 +87,45 @@ const ehCaminho = (t) => {
 const texto = readFileSync(contrato, "utf8");
 const linhas = texto.replace(/\r?\n$/, "").split(/\r?\n/);
 
-let fence = null; // null fora; senão a linguagem do fence ("" quando não há)
+let bloco = null; // null fora de bloco; senão a linguagem do bloco ("" quando não há)
 let secaoEstrutura = false;
-const pilha = []; // [{indent, nome}] da árvore em Estrutura
+const pilha = []; // [{recuo, nome}] da árvore em Estrutura
 let primeiraDaArvore = true;
 
 linhas.forEach((linha, i) => {
   const n = i + 1;
   const abre = linha.match(/^\s*(```|~~~)\s*(\w*)/);
-  if (abre) { fence = fence === null ? abre[2].toLowerCase() : null; pilha.length = 0; primeiraDaArvore = true; return; }
-  if (fence === null && /^#{1,6}\s/.test(linha)) {
+  if (abre) { bloco = bloco === null ? abre[2].toLowerCase() : null; pilha.length = 0; primeiraDaArvore = true; return; }
+  if (bloco === null && /^#{1,6}\s/.test(linha)) {
     secaoEstrutura = SECAO_ESTRUTURA.test(linha);
     return;
   }
-  if (fence !== null) {
-    if (!secaoEstrutura || !FENCE_TEXTO.has(fence)) return;
+  if (bloco !== null) {
+    if (!secaoEstrutura || !LINGUAGENS_DE_TEXTO.has(bloco)) return;
     // Árvore comentada: primeiro token da linha, composto pela indentação.
     // Glifos Unicode e ASCII (│├└─, |, `, +, -) viram espaço.
     const limparGlifos = (l) => l.replace(/\t/g, "    ").replace(/[│├└─]/g, " ").replace(/^(\s*)(?:[|`+]|-{2,})(?=[\s-])/, (s) => " ".repeat(s.length)).replace(/^(\s*)[|`+]?-+\s/, (s) => " ".repeat(s.length));
     const semGlifo = limparGlifos(linha);
     const m = semGlifo.match(/^(\s*)([^\s#]+)/);
     if (!m) return;
-    const indent = m[1].length;
+    const recuo = m[1].length;
     let nome = m[2];
     // Só é árvore se a primeira linha útil parece uma: termina em "/" ou a
     // linha seguinte está mais indentada. Fence que não parece árvore é prosa.
     if (primeiraDaArvore) {
       const proxima = linhas[i + 1] ? limparGlifos(linhas[i + 1]).match(/^(\s*)\S/) : null;
-      const pareceArvore = nome.endsWith("/") || (proxima && proxima[1].length > indent);
+      const pareceArvore = nome.endsWith("/") || (proxima && proxima[1].length > recuo);
       primeiraDaArvore = false;
-      if (!pareceArvore) { fence = "prosa"; return; }
-      if (indent === 0 && nome.replace(/\/$/, "") === path.basename(raiz)) return;
+      if (!pareceArvore) { bloco = "prosa"; return; }
+      if (recuo === 0 && nome.replace(/\/$/, "") === path.basename(raiz)) return;
     }
-    while (pilha.length && pilha[pilha.length - 1].indent >= indent) pilha.pop();
+    while (pilha.length && pilha[pilha.length - 1].recuo >= recuo) pilha.pop();
     const completo = [...pilha.map((p) => p.nome), nome].join("");
     // Pasta sem "/" no fim: a linha seguinte mais indentada, ou um diretório real, diz que é pasta.
-    const proximaIndent = linhas[i + 1] ? (limparGlifos(linhas[i + 1]).match(/^(\s*)\S/) || [,""])[1].length : -1;
-    const ehPasta = nome.endsWith("/") || proximaIndent > indent || ehDir(completo);
+    const proximoRecuo = linhas[i + 1] ? (limparGlifos(linhas[i + 1]).match(/^(\s*)\S/) || [,""])[1].length : -1;
+    const ehPasta = nome.endsWith("/") || proximoRecuo > recuo || ehDir(completo);
     if (ehPasta && !nome.endsWith("/")) nome += "/";
-    if (ehPasta) pilha.push({ indent, nome });
+    if (ehPasta) pilha.push({ recuo, nome });
     if (!/[<>{}*…]/.test(completo) && !existeExato(completo)) achar(n, `caminho da Estrutura não existe: ${completo}`);
     return;
   }

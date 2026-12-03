@@ -41,17 +41,17 @@ if (!relatorioPath && process.stdin.isTTY) {
 }
 const relatorio = relatorioPath ? readFileSync(relatorioPath, "utf8") : readFileSync(0, "utf8");
 
-const EXT = "\\.[A-Za-z][A-Za-z0-9]{0,5}";
+const EXTENSAO = "\\.[A-Za-z][A-Za-z0-9]{0,5}";
 // Sem "/", só extensão de código conhecida conta: separa `api.ts:145` de
 // `cache.local:6379` e `example.com:443`.
-const EXT_CODIGO = "\\.(?:[cm]?[jt]sx?|py|rb|go|rs|swift|kt|java|php|md|mdx|ya?ml|json|toml|sh|zsh|css|scss|html|sql|c|h|cpp|mm?|plist|xml|txt|vue|svelte|ex|exs|cs|dart)";
+const EXTENSAO_CODIGO = "\\.(?:[cm]?[jt]sx?|py|rb|go|rs|swift|kt|java|php|md|mdx|ya?ml|json|toml|sh|zsh|css|scss|html|sql|c|h|cpp|mm?|plist|xml|txt|vue|svelte|ex|exs|cs|dart)";
 const POS = "(\\d+)(?:-(\\d+))?(?::\\d+)?"; // linha, intervalo opcional, coluna opcional
 // Dentro de crase: tudo até o último ":" é o caminho, se tiver "/" ou
 // extensão de código.
-const EM_CRASE = new RegExp("`((?:[^`\\n]*/[^`\\n]*?" + EXT + ")|(?:[^`\\n/]*?" + EXT_CODIGO + ")):" + POS + "`", "gu");
+const EM_CRASE = new RegExp("`((?:[^`\\n]*/[^`\\n]*?" + EXTENSAO + ")|(?:[^`\\n/]*?" + EXTENSAO_CODIGO + ")):" + POS + "`", "gu");
 // Fora de crase: caminho com "/" e qualquer extensão, ou nome solto com extensão de código.
 const SEG = "[\\p{L}\\p{N}_.@\\-]+";
-const SOLTA = new RegExp("(?<![\\p{L}\\p{N}_.:/\\-`])((?:(?:" + SEG + "/)+" + SEG + EXT + ")|(?:" + SEG + EXT_CODIGO + ")):" + POS + "(?![\\p{L}\\p{N}_`])", "gu");
+const SOLTA = new RegExp("(?<![\\p{L}\\p{N}_.:/\\-`])((?:(?:" + SEG + "/)+" + SEG + EXTENSAO + ")|(?:" + SEG + EXTENSAO_CODIGO + ")):" + POS + "(?![\\p{L}\\p{N}_`])", "gu");
 
 const linhasDe = new Map();
 const contarLinhas = (abs) => {
@@ -108,7 +108,7 @@ for (const m of relatorio.matchAll(EM_CRASE)) conferir(m[1], m[2], m[3]);
 // o que existir no disco e apaga do texto, para a passada seguinte não
 // acusar a cauda depois do espaço como caminho relativo.
 let solto = relatorio.replace(/`[^`\n]*`/g, (s) => " ".repeat(s.length));
-const ABSOLUTA = new RegExp("(?<![\\p{L}\\p{N}_.\\-/])(/[^`\\n:]*?" + EXT + "):" + POS + "(?![\\p{L}\\p{N}_])", "gu");
+const ABSOLUTA = new RegExp("(?<![\\p{L}\\p{N}_.\\-/])(/[^`\\n:]*?" + EXTENSAO + "):" + POS + "(?![\\p{L}\\p{N}_])", "gu");
 for (const m of solto.matchAll(ABSOLUTA)) {
   if (!ehArquivo(m[1])) continue;
   conferir(m[1], m[2], m[3]);
